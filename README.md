@@ -60,7 +60,7 @@ The setup script generates ignored local credentials and adds an authentication 
 
 ## Documentation
 
-- [Explain the project in simple English](docs/PROJECT_EXPLAINED.md)
+- [Project Explanation](docs/PROJECT_EXPLAINED.md)
 - [Development setup and exact commands](docs/DEVELOPMENT.md)
 - [Testing and verification record](docs/TESTING.md)
 - [Roadmap](docs/ROADMAP.md) and [Codex workflow](docs/CODEX_WORKFLOW.md)
