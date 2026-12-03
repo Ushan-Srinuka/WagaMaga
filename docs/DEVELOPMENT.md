@@ -1,8 +1,52 @@
 # Development guide
 
-Status: M0 complete and UM1 account, audit-history and notification screens/APIs implemented locally through 18 November 2026. React account/admin screens, FastAPI identity routes, revocable sessions, migrations through `0004_in_app_notifications` and tests are present. Farming/AI features remain unimplemented. M0 remote CI evidence is historical; expanded UM1 CI is configured, with actual local outcomes in TESTING.md.
+M0, UM1 accounts, Farm Records, weekly planning and assigned advisor review, live farm forecasts, automatic weather notices, date reviews, website support and the chilli knowledge workflows are implemented locally. Current schema is `0029_screened_knowledge`. [Testing guide](TESTING.md)
+
+Sign in as a farmer and open **Chilli questions** to read cited answers about nursery setup, irrigation, soil testing and two published studies. The public crop-page answers run locally. The existing `GEMINI_API_KEY` enables optional selection from the four published study summaries, with a local fallback. Use the [local walkthrough](KNOWLEDGE_EVALUATION.md#portfolio-demo) to exercise the separate fictional PDF workflow.
+
+For manual tasks, run `.\scripts\uv.ps1 run alembic upgrade head` before starting the API and worker. Sign in as a farmer, open a cultivation under **My farms** and use **Farm tasks → Add task**. Reload to check the task was saved, then mark it complete and open **Cultivation history**.
+
+For the suggested plan demo, open **Farm tasks → Suggested plans → Review example plan** on the cultivation page. Compare the new task and due date with the current list. **Accept and add task** creates the pending task. **Reject suggestion** records the decision without adding a task. Both outcomes appear in **Cultivation history → Plan decisions**. The example uses a built-in checklist and needs no provider key.
+
+For live weather, apply `alembic upgrade head` and open a cultivation under a farm with saved coordinates. Choose **Farm tasks → Weather forecast → Fetch forecast**. Keyless local requests use Open-Meteo's non-commercial endpoint. Set `OPEN_METEO_API_KEY` for the dedicated customer endpoint. In a non-commercial production environment, set `OPEN_METEO_NONCOMMERCIAL=true` to enable the keyless endpoint.
+
+Under **Weather alerts**, save a precipitation threshold in millimetres. A matching pending task offers **Review task date**. Choose a different date, open the comparison and select **Confirm new date** or **Keep current date**. The result appears in **Cultivation history → Plan decisions**.
+
+On an overdue pending task, select **I missed this task**. Choose a date from today through seven days from today and optionally enter a reason. Compare both dates and any saved forecast before making the decision. Both outcomes appear in **Cultivation history → Plan decisions**.
+
+On a cultivation, **Farm tasks → Seven-day planner** groups overdue and scheduled work. With saved coordinates, a fresh forecast and a rainfall threshold, open a flagged pending task's **Review suggestion**. Use **Suggest a date** to compare a later forecast day. To try advisor review, use an account with the existing advisor role and its email address. On the farmer side choose **Ask an advisor → Send for review**. In the advisor account open **Assigned plan reviews**, record an outcome and reason, then refresh the suggestion as the farmer to see the decision.
+
+Use **Notifications → Open plan review** to open an assignment or advisor response. If the advisor requests changes, select **Revise suggested date** and send a different date supported by the current forecast. The previous and revised plans appear in **Cultivation history → Weekly suggestion history**. For multiple tasks, select **Review weekly changes → Prepare weekly suggestions**, choose ready changes and accept the selection together.
+
+Run `.\scripts\uv.ps1 run alembic upgrade head` and start the normal worker for task reminders. Open **Cultivation history** for the diary. To try a reminder, add a task due today or tomorrow in the farm timezone and check **Notifications** after the worker runs.
+
+For automatic notices, run the normal worker in its own terminal. With a rainfall threshold saved, open **Farm tasks → Weather forecast → Turn on automatic alerts**. A qualifying task can generate a private inbox notice on the next eligible worker check. Under a chilli cultivation with an Anuradhapura district label, use **Chilli guidance for this cultivation**. Save an observation with the optional soil moisture field to include it with irrigation checks.
+
+Choose **Show demo weather** in development to run the separate fixture walkthrough. Accept the example plan to create a task on the sample date, then use **Review this task** to try keeping or changing the date.
+
+To try the knowledge workflow, run `.\scripts\uv.ps1 run alembic upgrade head` from the repository root before starting the API and worker. Sign in as an administrator and open **Knowledge Sources** in the workspace menu. Choose **Add synthetic guide**, then review, publish and withdraw that version. The example is built into the application and requires no provider key.
+
+For a PDF source, start the separate worker with `.\scripts\uv.ps1 run python -m app.worker`. In **Knowledge Sources**, select a PDF up to 6 MiB and 100 pages, upload it and choose **Refresh sources** after the worker runs. Extraction is bounded to 120,000 characters. Recognized FM-Abhaya, FM-Ababld, FM-Emanee and FM-Samantha text is converted to Unicode; other legacy-font runs may remain unsearchable. Use **View extracted text** to review the numbered pages. Withdraw a published upload before choosing **Delete PDF** to remove its original and full extracted pages; the source title/checksum and review/audit evidence remain. The worker's `--once` flag checks readiness only. Image-only PDFs still need OCR.
+
+The extractor reads the left column before the right when it finds two sustained, overlapping prose blocks. Always compare passages on complex pages, such as pages with tables or figures, with the original PDF. To apply an extractor update to an existing PDF, upload it as a new draft. Saved extraction results belong to their original version.
+
+To try local chilli references through the farmer screen on localhost, use `LOCAL_NURSERY_REFERENCE` for nursery and `LOCAL_CHILLI_REFERENCES` for `CH-04` irrigation and `CH-05` fertilizer in the ignored root `.env`. Each reference contains `version_id`, `checksum`, `page_number`, `title`, `excerpt` and `english_translation`. Restart the API after changing them. Draft references work only in development; the app verifies the pinned PDF version, checksum and exact Sinhala quote before showing **Local PDF reference · Draft translation** and the cited excerpt. Remove a setting entry to hide its reference. These local draft translations have not been approved for the farmer pilot.
+
+For the local **Gemini answer preview**, put an AI Studio API key in the ignored root `.env` as `GEMINI_API_KEY` and restart the API. Confirm the project uses unpaid quota before live demo requests. The configurable `GEMINI_MODEL` defaults to `gemini-3.5-flash-lite`. In **Knowledge Sources**, choose **Add Gemini demo PDF**, refresh after extraction, review the numbered pages, and publish the sample. Choose one of the fixed demo questions in **Gemini answer preview**. A question with no matching sample evidence works without a key.
+
+The portfolio walkthrough uses the defaults `GEMINI_APPROVED_PDF_CHECKSUMS=[]` and `FARMER_ADVISORY_ENABLED=false`.
+
+For a farm guidance pilot, set `GEMINI_APPROVED_PDF_CHECKSUMS` in the server `.env` to a JSON list of eligible SHA-256 fingerprints and restart the API. Review and label the cases, then score them at `/admin/knowledge/scoring`. After all current cases pass, `FARMER_ADVISORY_ENABLED=true` and an API restart enable the fixed questions at `/knowledge/chilli/guidance`.
 
 ## Local setup: foundation and user management
+
+Open a chilli cultivation and choose **Ask Chilli AI about reviewed PDFs → New chilli chat**. The server uses the cultivation scope to find eligible citations. The answer toggle sends the current question, an eligible recent follow-up question, and selected reviewed excerpts to Gemini. For this feature use the existing `GEMINI_API_KEY` and exact source checksums in `GEMINI_APPROVED_PDF_CHECKSUMS`. Configure `RAG_EMBEDDING_PDF_CHECKSUMS` separately to enable semantic matching. Users can reopen and delete saved conversations from the same cultivation.
+
+To use reviewed PDF retrieval, apply the current migration. In **Knowledge Sources**, choose **Include in the reviewed PDF library**, enter the source metadata, and select the intended reader access. Upload, review and publish the extracted PDF. In a matching cultivation, open **Search reviewed PDF passages** and search by keyword.
+
+For hybrid retrieval, configure the existing `GEMINI_API_KEY` and add the exact published PDF checksum to `RAG_EMBEDDING_PDF_CHECKSUMS` in the ignored root `.env`. Restart the API and worker. The worker generates vectors for bounded batches of eligible published passages. Search runs locally by default. Enable the semantic checkbox for a search to send that search text to Gemini. A missing or unavailable embedding service leaves keyword search usable.
+
+For the chilli reference library, run the usual migration command and restart the API and worker. As an administrator, open **Knowledge Sources** to browse the public reference passages and manage local PDF replacements. As a farmer, open **Chilli questions** and select **Show supporting passage** on a sourced answer.
 
 From the project root, using PowerShell:
 
@@ -76,6 +120,52 @@ API/worker use the restricted `wagamaga_app` role; Alembic uses separate bootstr
 Docker initialization creates separate `wagamaga` and `wagamaga_test` databases on a new named volume. Integration tests refuse names without the `_test` suffix. Editing `.env` passwords after initialization does not rotate existing database roles. Preserve the volume and do not use volume deletion as a routine fix. The `postgres_data` volume is mounted at `/var/lib/postgresql`, matching the PostgreSQL 18 image layout.
 
 The image is digest-pinned for Linux/amd64 in compose.yaml. Windows on this machine and the configured Ubuntu CI runner use that architecture. An ARM setup needs its own reviewed image digest. Keep the existing Windows support limitation in the historical audit below in view before a deployed or supported operating environment is claimed.
+
+## Farm Records persistence checkpoint
+
+Run the existing `alembic upgrade head` setup command before API/worker startup. The original FR-B migration adds the farm tables and reference crop without modifying existing account or notification rows. It creates no farmer records or demo accounts in development. Downgrade and rebuild checks run only against disposable `_test` data.
+
+The explicit synthetic farm fixture lives in backend/tests/conftest.py and runs only through tests using guarded test URLs. Follow [TESTING.md](TESTING.md) to verify migrations, grants, constraints and service/API transactions. `alembic check` includes farm model metadata. There is no farm seed CLI; the connected FR-D interface is described below.
+
+FR-C follow-up: start the API with the existing command and explore the Farm Records tag in Swagger using a synthetic farmer login/access token. Use its HTTP Bearer authorization and exact Origin plus `X-WagaMaga-Client: web` on JSON writes as described in API.md. Administrators/advisors cannot use private farm endpoints. PostgreSQL provides timezone validation/local dates; no provider configuration is needed.
+
+FR-D use: start PostgreSQL/API/frontend with the existing setup above, register/sign in as a synthetic farmer and choose My Farms, or open `http://127.0.0.1:5173/farms`. Add a farm, then cultivation and observations; edit, confirm a stage, inspect history or archive through the connected controls. Administrators/advisors have no farm navigation and a direct URL is denied. Existing accounts/records are preserved and no demo farms are seeded in development. Browser fixture tests use a separate guarded `_test` database and generated credentials; run them separately from backend migration/reset tests. Exact checks and local Windows cleanup requirements are in TESTING.md.
+
+## Farmer onboarding and location entry - 19 November 2026
+
+Farm lifecycle follow-up: run `.\scripts\uv.ps1 run alembic upgrade head` before starting API/worker. Existing farm records/history are preserved. In My Farms choose Farm status → Archived, open a farm and choose Restore farm or Delete farm. Restore returns it to active use while independently archived crops remain archived. Delete requires the current farm name and removes access from the workspace; stored historical data is retained and the UI cannot undo deletion. This is not a data-erasure tool. Migration downgrade refuses while lifecycle evidence exists. Test rebuilds must remain on disposable `_test` databases.
+
+Farmer sign-in now returns to `http://127.0.0.1:5173/`. The website header has My Farms and Add Farm, while the hero action bar offers Add my farm for a new farmer or a private farm selector and next crop/observation action for returning farmers. Choose your own farm name, district and village/town, then add a crop/planting date/area and an observation. There is no separate farmer dashboard or fixed mobile bottom navigation. Advisors sign in to the Advisor inbox and administrators to Admin Overview and cannot access private farmer records. A farmer visiting the old `/dashboard` URL is redirected home.
+
+Choose Describe the location myself for an existing/custom location. District selection has no default and is not a guidance-eligibility check; the existing API stores a label, not structured administrative fields. Exact coordinates and additional area/timezone are collapsed options. Use my current location only at the farm, approve browser permission if desired, review the result and save normally. Permission denial, missing location support and timeouts do not prevent manual entry or omission. Browser geolocation requires a secure context: loopback development works in supported browsers, while deployed use requires HTTPS. There is no new API key or map provider. The initial guidance pilot remains chilli/Anuradhapura pending agricultural validation.
+
+If the usual app ports are occupied, leave those services running and use isolated test ports in a separate terminal:
+
+```powershell
+$env:PLAYWRIGHT_CHANNEL='msedge'
+$env:E2E_API_PORT='18000'
+$env:E2E_WEB_PORT='15173'
+npm.cmd --prefix frontend run test:e2e
+```
+
+The harness still refuses non-`_test` databases, creates synthetic accounts, binds to loopback and permits its selected web origin only. Do not run database migration/reset tests concurrently. Port defaults remain 8000/5173; remove these environment overrides before ordinary dev commands in that terminal. Existing app processes and the previously running Compose database are left alone.
+
+To exercise the same built frontend as GitHub CI, build first and set `E2E_BUILT_FRONTEND=1` in the browser-test terminal. The development-only journeys check that their controls are absent from the build. Clear the flag to exercise those controls on the development server.
+
+```powershell
+npm.cmd --prefix frontend run build
+$env:E2E_BUILT_FRONTEND='1'
+npm.cmd --prefix frontend run test:e2e
+Remove-Item Env:E2E_BUILT_FRONTEND
+```
+
+## Help and support - 19 November 2026
+
+Admin Overview follow-up (D30): administrator login now opens `http://127.0.0.1:5173/admin/overview`, showing account/farm/cultivation/support count summaries. Farmers still open the website landing page and advisors the Advisor inbox. Admin account navigation and the signed-in website header link to Overview. Open a current farmer in User management to see the count-only Farm record summary; no farm names/locations/notes are exposed. Existing farm endpoints still reject administrators. Report views are recorded in account audit history; audit failure prevents a successful report. No additional configuration or migration is needed after `0007_support`. See [ADMIN_REPORTING.md](ADMIN_REPORTING.md) for definitions and [TESTING.md](TESTING.md) for evidence.
+
+Run the normal migration command before API/worker startup. Open `http://127.0.0.1:5173/help` for public FAQs and contact. Signed-in farmers use `/support` or `/support/new`; administrators use `/admin/support`. Submitting shares only the typed support conversation, not private farm records. In-progress/resolved states and generic in-app notifications work without an email provider. Account recovery, attachments and live chat remain pending.
+
+To provide a public contact for farmers who cannot sign in, set `SUPPORT_CONTACT_EMAIL` to a monitored operator email in the ignored root `.env` and restart the API. The optional field defaults to unset, is validated by existing email-validator and exposed publicly by `/api/v1/help/contact`; it is not a secret or SMTP setting. Do not use an invented/unmonitored address. The Help page honestly reports when contact is not configured. Setting it sends no email and does not implement password recovery or bypass identity checks. A real contact/recovery policy is still needed before external users are invited. See [SUPPORT.md](SUPPORT.md) for the scope and [TESTING.md](TESTING.md) for exact verified commands.
 
 ## Intended project layout
 
@@ -226,7 +316,7 @@ No business CRUD, authentication screens, RAG or live provider calls belong in t
 
 ## Implemented and future configuration names
 
-APP_ENV, database/storage/CORS and AUTH settings are implemented and reflected in Settings/.env.example. Model/weather variables remain future designs and are not needed for user management.
+APP_ENV, database, storage, CORS, provider and AUTH settings are reflected in Settings and .env.example. User management and manual farm records run without provider credentials.
 
 | Variable | Purpose |
 | --- | --- |
@@ -240,7 +330,9 @@ APP_ENV, database/storage/CORS and AUTH settings are implemented and reflected i
 | `AUTH_LOGIN_FAILURES`, `AUTH_LOGIN_IP_ATTEMPTS`, `AUTH_REGISTRATION_ATTEMPTS`, `AUTH_REFRESH_ATTEMPTS` | Shared fixed-window account/IP/family abuse limits; defaults in D23 |
 | `MODEL_PROVIDER`, `MODEL_NAME`, `EMBEDDING_MODEL` | Versioned AI configuration, introduced with advisory work |
 | `MODEL_API_KEY` | Server-only credential if required by the chosen provider |
-| `WEATHER_PROVIDER`, `WEATHER_API_KEY` | Weather configuration, introduced when required |
+| `OPEN_METEO_API_KEY`, `OPEN_METEO_NONCOMMERCIAL` | Optional customer key or explicit keyless non-commercial production use |
+| `CLAMAV_PORT` | Optional loopback scanner for production PDF intake. Configure the same port for API and worker. |
+| `FARMER_ADVISORY_QUALITY_REVIEW` | Operator attestation of the independent evaluation. Required alongside the production release toggle. |
 
 Do not put credentials in frontend variables. Do not require model/weather keys to start the foundation or use manual farm management. Configure database/bootstrap credentials separately from the normal app role.
 

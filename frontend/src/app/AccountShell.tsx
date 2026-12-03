@@ -26,8 +26,15 @@ export default function AccountShell() {
     if (!user) return
     loadUnread()
     window.addEventListener('notifications-updated', loadUnread)
+    const timer =
+      user.role === 'farmer' || user.role === 'advisor'
+        ? window.setInterval(() => {
+            if (document.visibilityState === 'visible') loadUnread()
+          }, 60_000)
+        : undefined
     return () => {
       active = false
+      window.clearInterval(timer)
       window.removeEventListener('notifications-updated', loadUnread)
     }
   }, [user])
@@ -74,8 +81,69 @@ export default function AccountShell() {
         <aside id="account-nav" className={`sidebar ${menu ? 'is-open' : ''}`}>
           <span className="nav-label">Your workspace</span>
           <nav aria-label="Account navigation">
+            {user?.role === 'administrator' && (
+              <NavLink to="/admin/overview" onClick={() => setMenu(false)}>
+                <span aria-hidden="true">⌂</span> Admin Overview
+              </NavLink>
+            )}
+            {user?.role === 'farmer' && (
+              <NavLink to="/" onClick={() => setMenu(false)}>
+                <span aria-hidden="true">⌂</span> Home
+              </NavLink>
+            )}
+            {user?.role === 'farmer' && (
+              <NavLink to="/farms" onClick={() => setMenu(false)}>
+                <span aria-hidden="true">♧</span> My Farms
+              </NavLink>
+            )}
+            {user?.role === 'farmer' && (
+              <NavLink to="/knowledge/chilli" onClick={() => setMenu(false)}>
+                Ask Chilli AI
+              </NavLink>
+            )}
+            {user?.role === 'farmer' && (
+              <>
+                <NavLink to="/field-notes/new" onClick={() => setMenu(false)}>
+                  Add a field note
+                </NavLink>
+                <NavLink to="/planner" onClick={() => setMenu(false)}>
+                  Planner
+                </NavLink>
+              </>
+            )}
             <NavLink to="/account" onClick={() => setMenu(false)}>
               <span aria-hidden="true">◉</span> My account
+            </NavLink>
+            {user?.role === 'advisor' && (
+              <>
+                <NavLink end to="/advisor" onClick={() => setMenu(false)}>
+                  Advisor inbox
+                </NavLink>
+                <NavLink to="/advisor/cases" onClick={() => setMenu(false)}>
+                  Assigned plan reviews
+                </NavLink>
+                <NavLink to="/advisor/knowledge" onClick={() => setMenu(false)}>
+                  Knowledge review
+                </NavLink>
+              </>
+            )}
+            {user?.role === 'farmer' && (
+              <NavLink to="/support" onClick={() => setMenu(false)}>
+                <span aria-hidden="true">?</span> My support requests
+              </NavLink>
+            )}
+            {user?.role === 'administrator' && (
+              <NavLink to="/admin/knowledge" onClick={() => setMenu(false)}>
+                Knowledge Sources
+              </NavLink>
+            )}
+            {user?.role === 'administrator' && (
+              <NavLink to="/admin/support" onClick={() => setMenu(false)}>
+                <span aria-hidden="true">?</span> Support inbox
+              </NavLink>
+            )}
+            <NavLink to="/help" onClick={() => setMenu(false)}>
+              <span aria-hidden="true">ⓘ</span> Help
             </NavLink>
             {user?.role === 'administrator' && (
               <NavLink to="/admin/users" onClick={() => setMenu(false)}>
@@ -101,11 +169,7 @@ export default function AccountShell() {
           </nav>
           <div className="sidebar-bottom">
             <span className="role-badge">{user?.role}</span>
-            <p>
-              A considered place
-              <br />
-              to begin.
-            </p>
+
             <button disabled={busy} onClick={logout}>
               {busy ? 'Signing out…' : 'Sign out'}{' '}
               <span aria-hidden="true">↗</span>
@@ -114,7 +178,7 @@ export default function AccountShell() {
         </aside>
         <main id="main-content" className="workspace-content">
           {error && <Notice message={error} />}
-          <Outlet />
+          <Outlet key={`${user?.id}:${user?.role}`} />
         </main>
       </div>
     </div>

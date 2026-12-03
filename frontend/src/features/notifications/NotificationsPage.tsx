@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { request } from '../../lib/accounts'
 import type { Notification, NotificationPage } from '../../lib/notifications'
 import Notice from '../../components/Notice'
@@ -92,7 +93,7 @@ export default function NotificationsPage() {
             <h1>
               Notifications<span>.</span>
             </h1>
-            <p>Account updates that are just for you.</p>
+            <p>Your account, support, weather and plan review updates.</p>
           </div>
           <span className="count-label">
             {page?.unread_count ?? '—'} unread
@@ -147,6 +148,26 @@ export default function NotificationsPage() {
                         )}
                       </div>
                       <p>{item.body}</p>
+                      {item.event_type === 'support_updated' && (
+                        <p>
+                          <Link to="/support">Open My support requests</Link>
+                        </p>
+                      )}
+                      {['weather_review', 'task_due', 'task_overdue'].includes(
+                        item.event_type,
+                      ) && (
+                        <p>
+                          <Link to="/farms">Open My Farms</Link>
+                        </p>
+                      )}
+                      {item.event_type === 'advisor_review' &&
+                        item.review_plan_id && (
+                          <p>
+                            <Link to={`/plan-reviews/${item.review_plan_id}`}>
+                              Open plan review
+                            </Link>
+                          </p>
+                        )}
                       <time dateTime={item.created_at}>
                         {formatDate(item.created_at)}
                       </time>
@@ -187,9 +208,6 @@ export default function NotificationsPage() {
           )
         ) : null}
       </section>
-      <p className="page-footnote">
-        These are in-app account updates. Email notifications are not enabled.
-      </p>
     </>
   )
 }

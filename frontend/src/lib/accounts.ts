@@ -49,7 +49,8 @@ function remember(result: TokenResult) {
 async function send<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
   headers.set('X-WagaMaga-Client', 'web')
-  if (init.body) headers.set('Content-Type', 'application/json')
+  if (init.body && !headers.has('Content-Type'))
+    headers.set('Content-Type', 'application/json')
   if (token) headers.set('Authorization', `Bearer ${token}`)
   let response: Response
   try {
@@ -108,12 +109,14 @@ export function restoreSession(): Promise<TokenResult> {
 export async function request<T>(
   path: string,
   init: RequestInit = {},
+  options: { retryUnauthorized?: boolean } = {},
 ): Promise<T> {
   try {
     return await send<T>(path, init)
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401 || !token)
       throw error
+    if (options.retryUnauthorized === false) throw error
     await restoreSession()
     return send<T>(path, init)
   }
